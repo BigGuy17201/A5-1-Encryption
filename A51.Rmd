@@ -1,0 +1,203 @@
+---
+title: "Homework 3"
+author: "Nathaniel Escherich"
+date: "3/4/2026"
+output:
+  word_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r message=FALSE, warning=FALSE}
+library(compositions)
+library(numbers)
+```
+
+```{r}
+binary(utf8ToInt("A"), mb=7)
+binary(utf8ToInt("T"), mb=7)
+binary(utf8ToInt("@"), mb=7)
+binary(17, mb=7)
+binary(9, mb=7)
+binary(utf8ToInt("&"), mb=7)
+```
+
+```{r}
+unbinary("00010110")
+unbinary("00011101")
+unbinary("01011011")
+unbinary("01100101")
+unbinary("00001010")
+unbinary("01100100")
+```
+
+```{r}
+seed <- "MHID9870"
+seed
+encode <- utf8ToInt(seed)
+encode
+binary <- binary(encode, mb=7)
+binary
+bits <-strsplit(binary, "")
+bits
+unlist <- unlist(bits)
+unlist
+vector <- as.integer(unlist)
+vector
+```
+
+```{r}
+x<-vector[1:19]
+x
+y<-vector[20:41]
+y
+z<-vector[42:64]
+z
+k<-vector(mode="integer", length=128)
+k
+```
+
+```{r}
+step_list <- c(x[9], y[11], z[11])
+step_list
+
+step <- names(which.max(table(step_list)))
+step <- as.integer(step)
+step
+```
+
+```{r}
+
+if (x[9] == step) {
+  print(x)
+  feedback_bit <- bitwXor(x[14], bitwXor(x[17], bitwXor(x[18], x[19])))
+  feedback_bit
+  for (i in 19:2){
+    x[i]<-x[i-1]
+  }
+  x[1]<-feedback_bit
+  x
+}
+
+if (y[11] == step) {
+  print(y)
+  feedback_bit <- bitwXor(y[21], y[22])
+  feedback_bit
+  for (i in 22:2){
+    y[i]<-y[i-1]
+  }
+  y[1]<-feedback_bit
+  y
+}
+
+if (z[11] == step) {
+  print(z)
+  feedback_bit <- bitwXor(z[8], bitwXor(z[21], bitwXor(z[22], z[23])))
+  feedback_bit
+  for (i in 23:2){
+    z[i]<-z[i-1]
+  }
+  z[1]<-feedback_bit
+  z
+}
+```
+
+```{r}
+x[19]
+y[22]
+z[23]
+keystream_bit <- bitwXor(x[19],bitwXor(y[22], z[23]))
+keystream_bit
+```
+
+```{r}
+create_keystream<-function(seed, length){
+  keystream <- integer(length)
+  encode <- utf8ToInt(seed)
+  binary <- binary(encode, mb=7)
+  bits <-strsplit(binary, "")
+  unlist <- unlist(bits)
+  vector <- as.integer(unlist)
+  x<-vector[1:19]
+  y<-vector[20:41]
+  z<-vector[42:64]
+  for (count in 1:length){
+    step_list <- c(x[9], y[11], z[11])
+    step <- names(which.max(table(step_list)))
+    step <- as.integer(step)
+    if (x[9] == step) {
+      feedback_bit <- bitwXor(x[14], bitwXor(x[17], bitwXor(x[18], x[19])))
+      for (i in 19:2){
+        x[i]<-x[i-1]
+      }
+      x[1]<-feedback_bit
+    }
+    if (y[11] == step) {
+      feedback_bit <- bitwXor(y[21], y[22])
+      for (i in 22:2){
+        y[i]<-y[i-1]
+      }
+      y[1]<-feedback_bit
+    }
+    if (z[11] == step) {
+      feedback_bit <- bitwXor(z[8], bitwXor(z[21], bitwXor(z[22], z[23])))
+      for (i in 23:2){
+        z[i]<-z[i-1]
+      }
+      z[1]<-feedback_bit
+    }
+    keystream[count] <- bitwXor(x[19], bitwXor(y[22], z[23]))
+  }
+  return(keystream)
+}
+
+key <- create_keystream("MHID9870", 128)
+key
+```
+
+```{r}
+encrypt<-function(plaintext, seed){
+  p_ints<-utf8ToInt(plaintext)
+  p_bytes<-binary(p_ints, mb=7)
+  p_bits <-strsplit(p_bytes, "")
+  plaintext_vector <- as.integer(unlist(p_bits))
+  keystream <- create_keystream(seed, length(plaintext_vector))
+  cipher_bits<-bitwXor(plaintext_vector, keystream)
+  print(plaintext_vector)
+  print(keystream)
+  return(cipher_bits)
+} 
+
+encryption <- encrypt("ThisIsA51Encryption", "osni97au2hb37xirn50")
+encryption
+```
+
+```{r}
+decrypt<-function(cipher_text, seed){
+  keystream <- create_keystream(seed, length(cipher_text))
+  plaintext_vector <- bitwXor(cipher_text, keystream)
+  byte<-c()
+  bytes<-c()
+  text_vector<-c()
+  for (i in 1:length(plaintext_vector)) {
+    byte<-c(byte, plaintext_vector[i])
+    if(mod(i, 8) == 0){
+      bytes<-c(bytes, paste(byte, collapse=''))
+      byte<-c()
+    }
+  }
+  for (x in 1:length(bytes)){
+    text_vector<-c(text_vector, paste(intToUtf8(as.integer(unbinary(bytes[x]))), collapse=''))
+  }
+  plaintext<-paste(text_vector, collapse='')
+  print(bytes)
+  print(text_vector)
+  return(plaintext)
+}
+decryption <- decrypt(encryption, "osni97au2hb37xirn50")
+decryption
+```
+
